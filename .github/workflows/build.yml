@@ -1,0 +1,31 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate --spec project.yml
+      - name: Build unsigned
+        run: |
+          set -o pipefail
+          xcodebuild -project HugeScaleTest.xcodeproj -scheme HugeScaleTest -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/HugeScaleTest.app"
+          test -d "$APP_PATH"
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r HugeScaleTest-unsigned.ipa Payload
+          ls -lh HugeScaleTest-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HugeScaleTest-unsigned-ipa
+          path: HugeScaleTest-unsigned.ipa
+          if-no-files-found: error
